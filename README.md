@@ -13,7 +13,7 @@
 services:
   magnet-115-strm:
     # 镜像走南京大学 GHCR 加速，国内拉取快
-    image: ghcr.nju.edu.cn/czw12599/magnet-115-strm:latest
+    image: czw12599/magnet-115-strm:latest
     container_name: magnet-115-strm
     restart: unless-stopped
     ports:
@@ -43,7 +43,7 @@ services:
 ## 一键拉取 / 更新镜像
 
 ```bash
-docker pull ghcr.nju.edu.cn/czw12599/magnet-115-strm:latest
+docker pull czw12599/magnet-115-strm:latest
 ```
 
 拉完删除旧容器，在项目里重新启动即为新版；面板带版本号和「检查更新」按钮。
