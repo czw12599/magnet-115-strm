@@ -24,8 +24,6 @@ services:
       PORT: "7280"
       # 迅雷扫码登录用无头浏览器，保持 true
       HEADLESS: "true"
-      # AList 地址默认值（也可在 115-STRM 页面填地址+用户名+密码，保存后优先）
-      ALIST_URL: "http://192.168.1.100:5244"
       # 115 网盘在 AList 里的挂载路径
       ALIST_MOUNT: "/115网盘"
       # 生成 STRM 时去掉目录树前几层（1=去掉根目录层）
