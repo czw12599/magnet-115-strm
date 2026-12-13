@@ -16,7 +16,7 @@ ALIST_MOUNT = "/" + os.getenv("ALIST_MOUNT", "/115").strip("/")
 # AList 地址/账号：环境变量作默认值，页面保存的配置（/data/alist.json）优先。
 # 页面填用户名密码后只存换到的令牌，不存密码原文。
 _CFG_FILE = Path(os.getenv("DATA_DIR", "/data")) / "alist.json"
-_cfg = {"url": os.getenv("ALIST_URL", "http://192.168.1.100:5244").rstrip("/"),
+_cfg = {"url": os.getenv("ALIST_URL", "").rstrip("/"),
         "username": "",
         "token": os.getenv("ALIST_TOKEN", "").strip()}
 try:
@@ -385,7 +385,7 @@ h1{font-size:21px}.logo{width:48px;height:48px;flex-basis:48px;font-size:25px}.c
 <div class="card-head"><div class="ic">🔗</div><h2>AList 设置</h2>
 <span class="desc" id="alistState">-</span></div>
 <label>AList 地址</label>
-<input type="text" id="alistUrl" placeholder="http://192.168.1.100:5244">
+<input type="text" id="alistUrl" placeholder="例如 http://192.168.1.100:5244">
 <label>用户名</label>
 <input type="text" id="alistUser" placeholder="AList 用户名" autocomplete="username">
 <label>密码</label>
