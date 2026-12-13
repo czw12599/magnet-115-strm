@@ -412,8 +412,8 @@ h1{font-size:21px}.logo{width:48px;height:48px;flex-basis:48px;font-size:25px}.c
 async function refresh(){
   const j=await (await fetch('/api/strm/status')).json();
   alist.textContent=j.alist; mount.textContent=j.mount;
-  if(document.activeElement!==alistUrl) alistUrl.value=j.alist||'';
-  if(document.activeElement!==alistUser) alistUser.value=j.username||'';
+  if(!window._alistFilled){ window._alistFilled=true;
+    alistUrl.value=j.alist||''; alistUser.value=j.username||''; }
   alistState.textContent=j.has_token?'已保存登录令牌':'未登录（访客模式）';
   alistPass.placeholder=j.has_token?'已保存，留空不改密码':'AList 密码';
   tree.textContent=j.tree||'未同步'; last.textContent=j.last_sync||'-';
@@ -435,7 +435,7 @@ async function saveAlist(){
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({url:alistUrl.value,username:alistUser.value,password:alistPass.value})})).json();
     alistMsg.textContent=j.message;
-    if(j.ok){ alistPass.value=''; loadTrees(); }
+    if(j.ok){ alistPass.value=''; window._alistFilled=false; loadTrees(); }
   }catch(e){ alistMsg.textContent='请求失败：'+e; }
   alistBtn.disabled=false; alistBtn.textContent='保存并测试连接';
   refresh();
