@@ -12,7 +12,6 @@
 ```yaml
 services:
   magnet-115-strm:
-    # 镜像走南京大学 GHCR 加速，国内拉取快
     image: czw12599/magnet-115-strm:latest
     container_name: magnet-115-strm
     restart: unless-stopped
