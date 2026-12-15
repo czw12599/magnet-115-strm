@@ -32,7 +32,7 @@ services:
       DELETE_ABSENT: "1"
       TZ: "Asia/Shanghai"
     volumes:
-      # 迅雷登录态和转存记录，沿用旧项目目录，切换不丢登录
+      # 迅雷登录态和转存记录，切换不丢登录
       - /path/to/magnet-115-strm/data:/data
       # STRM 输出目录，Emby 媒体库指向这里
       - /path/to/strm:/strm
