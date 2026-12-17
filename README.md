@@ -2,16 +2,66 @@
 
 磁力转存 + 115-STRM 二合一面板，一个容器一个端口。
 
-- **磁力转存**搜索磁力、多选批量转存到迅雷网盘、自动清理小文件、转存后改名
+- **磁力转存**（原 Magnet to Cloud）：搜索磁力、多选批量转存到迅雷网盘、自动清理小文件、转存后改名
 - **115-STRM**（原 115-strm-auto）：面板选择 115 目录树文件，按文件名生成 STRM 指向 AList 直链
 
 面板顶部标签页切换，端口 `7280`。镜像同时发布在 Docker Hub（`czw12599/magnet-115-strm`，飞牛等 NAS 的镜像仓库里可直接搜索）和 GHCR。115-STRM 页可填 AList 地址、用户名、密码，保存时登录换令牌并实测连接（只存令牌不存密码，配置在数据卷 `alist.json`），AList 禁用访客用户时也能用。
+
+## 安装步骤
+
+### 前置准备
+
+- 一台装好 Docker 和 Docker Compose 的机器（NAS、软路由、云服务器都行）
+- 115-STRM 功能需要一个已挂载 115 网盘的 [AList](https://alist.nn.ci/)（没有 AList 也能只用磁力转存）
+- 磁力转存功能需要迅雷网盘账号（面板里扫码登录）
+
+### 1. 建目录，放入 compose 文件
+
+```bash
+mkdir -p magnet-115-strm/data
+cd magnet-115-strm
+```
+
+把下面「docker-compose.yml」一节的内容存为 `docker-compose.yml`，并改两个 volume 路径：
+
+- `/path/to/magnet-115-strm/data` → 数据目录（迅雷登录态、转存记录、AList 令牌都在这里，更新时不要动）
+- `/path/to/strm` → STRM 输出目录（Emby 等媒体库指向这里）
+
+### 2. 启动
+
+```bash
+docker compose up -d
+```
+
+浏览器打开 `http://你的NAS-IP:7280`，看到面板即安装成功。
+
+### 3. 首次使用
+
+1. **磁力转存**：切到磁力转存标签页，扫码登录迅雷网盘，即可搜索磁力、批量转存。
+2. **115-STRM**：切到 115-STRM 标签页，在「AList 设置」里填 AList 地址、用户名、密码并保存（只存令牌不存密码）。然后在 115 网盘里对要生成 STRM 的目录生成目录树文件（`*_目录树.txt`，放在网盘根目录或二级目录），回面板点「⟳ 立即同步」，STRM 会生成到输出目录。
+3. **Emby**：媒体库路径指向 STRM 输出目录，扫库即可播放。
+
+### 飞牛 NAS 用户
+
+在飞牛 Docker 的镜像仓库里搜索 `czw12599/magnet-115-strm` 可直接拉取；创建容器时端口映射 `7280:7280`，两个 volume 按上面 compose 填（数据目录和 STRM 输出目录），环境变量照抄即可。
+
+### 更新
+
+```bash
+docker pull czw12599/magnet-115-strm:latest
+docker compose up -d
+```
+
+数据卷不要动，登录态和记录不会丢。面板里也有版本号和「检查更新」按钮。
+
+> 实在不会装的话，让 AI 给你安装：把这个仓库地址发给你的 AI 助手，让它按上面的步骤帮你装。
 
 ## docker-compose.yml
 
 ```yaml
 services:
   magnet-115-strm:
+    # Docker Hub 镜像，飞牛等 NAS 的镜像仓库里可直接搜索
     image: czw12599/magnet-115-strm:latest
     container_name: magnet-115-strm
     restart: unless-stopped
@@ -31,7 +81,7 @@ services:
       DELETE_ABSENT: "1"
       TZ: "Asia/Shanghai"
     volumes:
-      # 迅雷登录态和转存记录，切换不丢登录
+      # 迅雷登录态和转存记录，沿用旧项目目录，切换不丢登录
       - /path/to/magnet-115-strm/data:/data
       # STRM 输出目录，Emby 媒体库指向这里
       - /path/to/strm:/strm
