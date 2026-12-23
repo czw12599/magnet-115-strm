@@ -85,3 +85,10 @@ def list_transfers(limit: int = 20) -> list[dict]:
         return items
     except Exception:
         return []
+
+
+def clear_transfers() -> int:
+    """清空全部转存记录（只删记录，不动网盘文件），返回删掉的条数。"""
+    with _lock, _connect() as conn:
+        cur = conn.execute("DELETE FROM transfers")
+        return cur.rowcount
