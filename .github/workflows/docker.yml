@@ -1,7 +1,7 @@
 name: Build and push Docker image
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     paths: ["app/**", "Dockerfile", "requirements.txt", ".github/workflows/docker.yml"]
   workflow_dispatch:
 permissions:
@@ -27,5 +27,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/czw12599/magnet-115-strm:latest
-            czw12599/magnet-115-strm:latest
+            ghcr.io/czw12599/magnet-115-strm:${{ github.ref_name == 'beta' && 'beta' || 'latest' }}
+            czw12599/magnet-115-strm:${{ github.ref_name == 'beta' && 'beta' || 'latest' }}
