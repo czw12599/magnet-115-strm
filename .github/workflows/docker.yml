@@ -29,3 +29,5 @@ jobs:
           tags: |
             ghcr.io/czw12599/magnet-115-strm:${{ github.ref_name == 'beta' && 'beta' || 'latest' }}
             czw12599/magnet-115-strm:${{ github.ref_name == 'beta' && 'beta' || 'latest' }}
+          build-args: |
+            BASE_IMAGE=python:3.12-slim
