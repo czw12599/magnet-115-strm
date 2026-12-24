@@ -34,10 +34,17 @@ def init_db() -> None:
                 folder TEXT,
                 ok INTEGER NOT NULL,
                 stage TEXT,
-                message TEXT
+                message TEXT,
+                target TEXT NOT NULL DEFAULT 'xunlei'
             )
             """
         )
+        # 老库迁移：补 target 列（转存目标网盘），旧记录默认迅雷，不丢数据
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(transfers)")]
+        if "target" not in cols:
+            conn.execute(
+                "ALTER TABLE transfers ADD COLUMN"
+                " target TEXT NOT NULL DEFAULT 'xunlei'")
 
 
 def record_transfer(
@@ -48,14 +55,16 @@ def record_transfer(
     ok: bool,
     stage: str,
     message: str,
+    target: str = "xunlei",
 ) -> None:
     """记一条转存记录；记录失败不能影响转存本身，所以吞掉异常。"""
     try:
         with _lock, _connect() as conn:
             conn.execute(
                 "INSERT INTO transfers"
-                " (created_at, input, magnet, name, folder, ok, stage, message)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " (created_at, input, magnet, name, folder, ok, stage, message,"
+                " target)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     input_text,
@@ -65,6 +74,7 @@ def record_transfer(
                     1 if ok else 0,
                     stage or "",
                     message or "",
+                    target or "xunlei",
                 ),
             )
     except Exception:
