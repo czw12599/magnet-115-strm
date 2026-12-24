@@ -10,6 +10,7 @@
 手机和网页端的登录。
 """
 
+import asyncio
 import json
 import os
 import re
@@ -88,6 +89,108 @@ def parse_folders(payload: dict) -> list[dict]:
         if cid and name:
             folders.append({"name": name, "cid": cid})
     return folders
+
+
+def parse_items(payload: dict) -> list[dict]:
+    """webapi files 响应 -> [{name, fid, cid, size, is_dir}]。
+
+    文件项有 fid，大小在 s（个别接口为 fs/size）；文件夹无 fid，
+    cid 是文件夹自身 id。字段做容错，拿不准的大小按 0 处理
+    （0 大小不会被清理误删，见 cleanup_small_files）。
+    """
+    if not isinstance(payload, dict) or not payload.get("state"):
+        raise Pan115Error(f"读取 115 文件列表失败：{_err_text(payload)}",
+                          "folders")
+    items = []
+    for item in payload.get("data") or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("n") or item.get("fn")
+                   or item.get("name") or "")
+        if not name:
+            continue
+        fid = item.get("fid")
+        is_dir = fid in (None, "", 0, "0")
+        size = 0
+        for key in ("s", "fs", "size"):
+            try:
+                size = int(item.get(key) or 0)
+            except (TypeError, ValueError):
+                size = 0
+            if size:
+                break
+        items.append({
+            "name": name,
+            "fid": "" if is_dir else str(fid),
+            "cid": str(item.get("cid") or ""),
+            "size": size,
+            "is_dir": is_dir,
+        })
+    return items
+
+
+def match_torrent_folder(items: list[dict], torrent_name: str) -> dict | None:
+    """在目标目录列表里找新建的种子文件夹：名字全等优先，
+    其次前 16 字符前缀匹配（与迅雷版一致）。只认文件夹。"""
+    if not torrent_name:
+        return None
+    dirs = [it for it in items if it.get("is_dir") and it.get("cid")]
+    for it in dirs:
+        if it["name"] == torrent_name:
+            return it
+    for it in dirs:
+        if it["name"].startswith(torrent_name[:16]):
+            return it
+    return None
+
+
+def plan_rename(files: list[dict], folder_name: str,
+                threshold_bytes: int) -> list[tuple[str, str, str]]:
+    """改名计划 [(fid, 旧名, 新名)]，规则与迅雷版一致：
+    对象为大小>=阈值的文件（阈值 0 时全部）；单文件改成
+    「文件夹名.扩展名」，多文件保留尾部分集号改成
+    「文件夹名-序号.扩展名」。"""
+    targets = [f for f in files
+               if not f.get("is_dir") and f.get("fid")
+               and int(f.get("size") or 0) >= threshold_bytes]
+    plan: list[tuple[str, str, str]] = []
+    used: set[str] = set()
+    for idx, f in enumerate(
+            sorted(targets, key=lambda x: str(x.get("name"))), 1):
+        old_name = str(f.get("name") or "")
+        stem, dot, ext = old_name.rpartition(".")
+        if not dot:
+            stem, ext = old_name, ""
+        else:
+            ext = "." + ext
+        if len(targets) == 1:
+            new_name = folder_name + ext
+        else:
+            m = re.search(r"[_\- ]?(\d{1,3})$", stem)
+            num = m.group(1) if m else str(idx)
+            new_name = f"{folder_name}-{num}{ext}"
+        if new_name in used or old_name == new_name:
+            continue
+        used.add(new_name)
+        plan.append((str(f["fid"]), old_name, new_name))
+    return plan
+
+
+def build_delete_payload(pid: str, fids: list[str]) -> dict:
+    """rb/delete 表单：pid=所在文件夹 cid，fid[n]=要删的文件 id。
+    这是移到回收站（可恢复），不是彻底删除。"""
+    data = {"pid": str(pid or "0"), "ignore_warn": "1"}
+    for i, fid in enumerate(fids):
+        data[f"fid[{i}]"] = str(fid)
+    return data
+
+
+def build_rename_payload(plan: list[tuple[str, str, str]]) -> dict:
+    """files/batch_rename 表单：files_new_name[fid]=新名。"""
+    data = {"format": "json"}
+    for fid, _old, new in plan:
+        data[f"files_new_name[{fid}]"] = new
+    return data
 
 
 def parse_add_task(payload: dict) -> dict:
@@ -286,6 +389,89 @@ class Pan115Client:
             raise Pan115Error(f"读取 115 文件夹失败：{exc}", "folders") from exc
         return {"ok": True, "cid": str(cid or "0"),
                 "folders": parse_folders(payload)}
+
+    async def _post_form(self, url: str, data: dict, cookie: str) -> dict:
+        async with self._http() as http:
+            resp = await http.post(url, data=data,
+                                   headers={"Cookie": cookie})
+            resp.raise_for_status()
+            return resp.json()
+
+    async def cleanup_small_files(
+        self, cid: str, torrent_name: str, threshold_bytes: int,
+        rename_main: bool = False,
+    ) -> dict:
+        """转存成功后，进目标文件夹里新建的种子文件夹，删小文件+改名。
+
+        语义镜像迅雷版：只动匹配到的种子文件夹内部文件，删走
+        回收站（可恢复），绝不删文件夹本身、绝不动目标目录原有
+        文件。单文件种子若不建文件夹、直接落文件到目标目录，
+        匹配不到文件夹就跳过并说明，不冒险动目标目录。
+        返回 {ok, deleted, renamed, note}。
+        """
+        cookie = _load_cookie()
+        if not cookie:
+            raise Pan115Error("115 未登录，请先扫码登录", "login")
+        entry = None
+        inner: list[dict] = []
+        small: list[dict] = []
+        found_at = None
+        # 115 建文件夹可能比迅雷慢，最多等约 90 秒（18 次 × 5 秒）
+        for attempt in range(18):
+            items = parse_items(await self._files(str(cid or "0"),
+                                                  cookie=cookie))
+            entry = match_torrent_folder(items, torrent_name)
+            if entry is not None:
+                if found_at is None:
+                    found_at = attempt
+                inner = parse_items(await self._files(entry["cid"],
+                                                      cookie=cookie))
+                small = [f for f in inner
+                         if not f["is_dir"] and f["fid"]
+                         and 0 < f["size"] < threshold_bytes]
+                # 与迅雷版一致：找到小文件或文件夹出现后又等了
+                # 约 15 秒（文件列表应已齐）就动手
+                if small or attempt - found_at >= 3:
+                    break
+            if attempt < 17:
+                await asyncio.sleep(5)
+        if entry is None:
+            return {"ok": True, "deleted": [], "renamed": "",
+                    "note": "没找到新建的种子文件夹（单文件种子可能"
+                            "直接落在目标目录），跳过清理与改名"}
+        renamed = ""
+        if rename_main:
+            plan = plan_rename(inner, entry["name"], threshold_bytes)
+            if plan:
+                payload = await self._post_form(
+                    "https://webapi.115.com/files/batch_rename",
+                    build_rename_payload(plan), cookie)
+                if not (isinstance(payload, dict) and payload.get("state")):
+                    raise Pan115Error(
+                        f"115 改名失败：{_err_text(payload)}", "rename")
+                renamed = "、".join(f"{old} → {new}"
+                                     for _fid, old, new in plan)
+        if not small:
+            note = "种子里没有小于阈值的文件，无需清理"
+            if renamed:
+                note += f"；已改名：{renamed}"
+            return {"ok": True, "deleted": [], "renamed": renamed,
+                    "note": note}
+        if renamed:
+            await asyncio.sleep(1)  # 写接口之间留间隔，防 115 风控
+        payload = await self._post_form(
+            "https://webapi.115.com/rb/delete",
+            build_delete_payload(entry["cid"],
+                                 [f["fid"] for f in small]), cookie)
+        if not (isinstance(payload, dict) and payload.get("state")):
+            raise Pan115Error(
+                f"115 清理小文件失败：{_err_text(payload)}", "cleanup")
+        names = [f["name"] for f in small]
+        note = f"已清理 {len(names)} 个小文件（已移到 115 回收站）"
+        if renamed:
+            note += f"；已改名：{renamed}"
+        return {"ok": True, "deleted": names, "renamed": renamed,
+                "note": note}
 
     # ----- 云下载 -----
     async def add_offline(self, magnet: str, cid: str) -> dict:
