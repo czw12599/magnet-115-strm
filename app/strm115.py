@@ -1,9 +1,12 @@
 """115-STRM 模块：选目录树生成 STRM（源自 115-strm-auto）。"""
 
+import hashlib
 import json
 import os
 import re
+import threading
 import time
+from datetime import datetime, timedelta
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -61,6 +64,52 @@ MEDIA_EXTENSIONS = {
 
 _last_tree_key = ""
 _state = {"last_sync": "", "last_result": "尚未同步", "tree": "", "running": False}
+
+# 自动任务：设置/上次检查/下次运行/目录树指纹都存数据卷，更新镜像不丢。
+_AUTO_FILE = Path(os.getenv("DATA_DIR", "/data")) / "strm_auto.json"
+_auto = {"enabled": False, "mode": "interval", "interval_hours": 6,
+         "daily_time": "03:00", "last_check": "", "last_result": "",
+         "next_run": 0, "fingerprint": ""}
+try:
+    _saved_auto = json.loads(_AUTO_FILE.read_text(encoding="utf-8"))
+    for _k in _auto:
+        if _k in _saved_auto:
+            _auto[_k] = _saved_auto[_k]
+except Exception:
+    pass
+_last_tree_key = str(_auto.get("fingerprint") or "")
+
+
+def _save_auto() -> None:
+    _AUTO_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _AUTO_FILE.write_text(json.dumps(_auto, ensure_ascii=False),
+                          encoding="utf-8")
+
+
+def _compute_next_run(now: float | None = None) -> float:
+    now = time.time() if now is None else now
+    if _auto["mode"] == "daily":
+        try:
+            hh, mm = (int(x) for x in str(_auto["daily_time"]).split(":"))
+        except Exception:
+            hh, mm = 3, 0
+        target = datetime.fromtimestamp(now).replace(
+            hour=hh, minute=mm, second=0, microsecond=0)
+        if target.timestamp() <= now:
+            target += timedelta(days=1)
+        return target.timestamp()
+    return now + max(1, int(_auto["interval_hours"])) * 3600
+
+
+def _auto_status() -> dict:
+    nxt = float(_auto.get("next_run") or 0)
+    return {"enabled": bool(_auto["enabled"]), "mode": _auto["mode"],
+            "interval_hours": int(_auto["interval_hours"]),
+            "daily_time": str(_auto["daily_time"]),
+            "last_check": _auto["last_check"],
+            "last_result": _auto["last_result"],
+            "next_run": (time.strftime("%Y-%m-%d %H:%M", time.localtime(nxt))
+                         if _auto["enabled"] and nxt else "")}
 
 
 def log(msg: str) -> None:
@@ -154,7 +203,7 @@ def parse_tree(text: str) -> list[str]:
     return paths
 
 
-def sync_once(tree_name: str | None = None) -> None:
+def sync_once(tree_name: str | None = None, force: bool = False) -> None:
     global _last_tree_key
     tree_name = tree_name or find_latest_tree()
     if not tree_name:
@@ -165,10 +214,11 @@ def sync_once(tree_name: str | None = None) -> None:
     url = (f"{alist_url()}/d" + urllib.parse.quote(ALIST_MOUNT) + "/"
            + urllib.parse.quote(tree_name))  # 中文路径必须编码
     raw = http_get(url)
-    key = f"{tree_name}:{len(raw)}"
-    if key == _last_tree_key:
-        _state["last_result"] = f"目录树没变化（{tree_name}），无需同步"
-        log(_state["last_result"])
+    key = hashlib.sha256(raw).hexdigest()
+    if key == _last_tree_key and not force:
+        _state["last_result"] = "目录树未变化，已跳过同步"
+        _state["tree"] = tree_name
+        log(f"目录树未变化（{tree_name}），已跳过同步")
         return
     text = None
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in raw[:200]:
@@ -217,6 +267,11 @@ def sync_once(tree_name: str | None = None) -> None:
             if root != STRM_DIR and not os.listdir(root):
                 os.rmdir(root)
     _last_tree_key = key
+    _auto["fingerprint"] = key
+    try:
+        _save_auto()
+    except Exception:
+        pass
     msg = (f"已同步 {tree_name}：解析 {len(paths)} 条，"
            f"共 {len(generated)} 个 STRM，"
            f"新建/更新 {count}，删除 {deleted}")
@@ -236,7 +291,8 @@ class SyncBody(BaseModel):
 @router.get("/api/strm/status")
 def strm_status() -> dict:
     return {"alist": alist_url(), "username": _cfg["username"],
-            "has_token": bool(alist_token()), "mount": ALIST_MOUNT, **_state}
+            "has_token": bool(alist_token()), "mount": ALIST_MOUNT,
+            "auto": _auto_status(), **_state}
 
 
 class AlistBody(BaseModel):
@@ -300,19 +356,86 @@ def strm_trees() -> dict:
 
 @router.post("/api/strm/sync")
 def strm_sync(body: SyncBody) -> dict:
-    global _last_tree_key
     if _state["running"]:
         return {"ok": False, "message": "正在同步中，请稍等"}
     _state["running"] = True
     try:
-        _last_tree_key = ""
-        sync_once(body.tree or None)
+        sync_once(body.tree or None, force=True)
         return {"ok": True, "message": _state["last_result"]}
     except Exception as exc:
         _state["last_result"] = f"同步失败：{exc}"
         return {"ok": False, "message": _state["last_result"]}
     finally:
         _state["running"] = False
+
+
+def _auto_run_once() -> None:
+    if _state["running"]:
+        _auto["last_result"] = "上次同步还在进行，本次跳过"
+    else:
+        _state["running"] = True
+        try:
+            sync_once()
+            _auto["last_result"] = _state["last_result"]
+        except Exception as exc:
+            _auto["last_result"] = f"自动同步失败：{exc}"
+            _state["last_result"] = _auto["last_result"]
+            log(_auto["last_result"])
+        finally:
+            _state["running"] = False
+    _auto["last_check"] = time.strftime("%Y-%m-%d %H:%M")
+    _auto["next_run"] = _compute_next_run()
+    try:
+        _save_auto()
+    except Exception:
+        pass
+
+
+def _auto_loop() -> None:
+    while True:
+        try:
+            if _auto["enabled"]:
+                if not _auto.get("next_run"):
+                    _auto["next_run"] = _compute_next_run()
+                    _save_auto()
+                elif time.time() >= float(_auto["next_run"]):
+                    _auto_run_once()
+        except Exception as exc:
+            log(f"自动任务检查出错：{exc}")
+        time.sleep(20)
+
+
+threading.Thread(target=_auto_loop, daemon=True,
+                 name="strm-auto").start()
+
+
+class AutoBody(BaseModel):
+    enabled: bool = False
+    mode: str = "interval"
+    interval_hours: int = 6
+    daily_time: str = "03:00"
+
+
+@router.post("/api/strm/auto")
+def strm_auto(body: AutoBody) -> dict:
+    mode = body.mode if body.mode in ("interval", "daily") else "interval"
+    hours = body.interval_hours if body.interval_hours in (1, 3, 6, 12, 24) else 6
+    daily = body.daily_time.strip()
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", daily):
+        daily = "03:00"
+    _auto.update(enabled=bool(body.enabled), mode=mode,
+                 interval_hours=hours, daily_time=daily)
+    _auto["next_run"] = _compute_next_run() if body.enabled else 0
+    try:
+        _save_auto()
+    except Exception as exc:
+        return {"ok": False, "message": f"保存失败：{exc}"}
+    if body.enabled:
+        nxt = time.strftime("%Y-%m-%d %H:%M",
+                            time.localtime(float(_auto["next_run"])))
+        return {"ok": True, "message": f"自动任务已开启，下次运行 {nxt}",
+                "auto": _auto_status()}
+    return {"ok": True, "message": "自动任务已关闭", "auto": _auto_status()}
 
 
 STRM_PAGE = """<!DOCTYPE html>
@@ -365,6 +488,20 @@ padding:12px 22px;font-size:15px;font-weight:600;cursor:pointer;width:100%;margi
 box-shadow:0 6px 16px rgba(37,99,235,.25);transition:.15s}
 button:hover:not(:disabled){transform:translateY(-1px)}
 button:disabled{background:#94a3b8;box-shadow:none;cursor:wait}
+.switch{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:600;color:#334155;cursor:pointer}
+.sw{width:50px;height:28px;border-radius:999px;background:#cbd5e1;position:relative;flex:none;transition:.15s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:.15s}
+.sw.on{background:linear-gradient(120deg,#2563eb,#0284c7)}
+.sw.on::after{left:25px}
+.seg{display:flex;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:12px;padding:4px;gap:4px}
+.seg div{flex:1;text-align:center;padding:10px;border-radius:9px;font-size:14.5px;font-weight:600;color:#64748b;cursor:pointer}
+.seg .on{background:#fff;color:#2563eb;box-shadow:0 2px 8px rgba(15,23,42,.10)}
+.cols{display:flex;gap:14px}
+.cols>div{flex:1;min-width:0}
+.dim{opacity:.45}
+input[type="time"]{width:100%;padding:12px 14px;font-size:15px;border:1.5px solid #cbd5e1;border-radius:12px;outline:none;background:#f8fafc}
+.hint{font-size:13px;color:var(--muted);line-height:1.7;margin-top:12px}
+#autoMsg{margin-top:12px;font-size:14px;color:#2563eb;min-height:20px;line-height:1.6}
 #msg{margin-top:14px;font-size:14px;color:#2563eb;min-height:20px;line-height:1.6}
 .footer{text-align:center;color:#94a3b8;font-size:12.5px;margin-top:6px;line-height:1.7}
 .footer a{color:#2563eb;text-decoration:none}
@@ -394,6 +531,26 @@ h1{font-size:21px}.logo{width:48px;height:48px;flex-basis:48px;font-size:25px}.c
 <div id="alistMsg" style="margin-top:14px;font-size:14px;color:#2563eb;min-height:20px;line-height:1.6"></div>
 </div>
 <div class="card">
+<div class="card-head"><div class="ic">⏰</div><h2>自动任务</h2>
+<div class="switch" onclick="toggleAuto()"><span id="autoState">已关闭</span><div class="sw" id="autoSw"></div></div></div>
+<label style="margin-top:0">同步方式</label>
+<div class="seg"><div id="segInterval" class="on" onclick="setMode('interval')">每隔几小时</div><div id="segDaily" onclick="setMode('daily')">每天固定时间</div></div>
+<div class="cols">
+<div id="colInterval"><label>同步间隔</label>
+<select id="autoHours"><option value="1">每 1 小时</option><option value="3">每 3 小时</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option><option value="24">每 24 小时</option></select></div>
+<div id="colDaily" class="dim"><label>每天同步时间</label>
+<input type="time" id="autoTime" value="03:00"></div>
+</div>
+<div style="margin-top:8px">
+<div class="row"><span>上次自动检查</span><b id="autoLast">-</b></div>
+<div class="row"><span>检查结果</span><b id="autoResult">-</b></div>
+<div class="row"><span>下次运行</span><b id="autoNext">-</b></div>
+</div>
+<button id="autoBtn" onclick="saveAuto()">保存自动任务设置</button>
+<div id="autoMsg"></div>
+<div class="hint">到点自动找最新目录树，先和上次同步的比对指纹，一样就跳过、不重复生成；不一样才同步生成 STRM。设置保存在数据卷，更新镜像不丢。</div>
+</div>
+<div class="card">
 <div class="card-head"><div class="ic">🎬</div><h2>115-STRM 自动生成</h2>
 <button id="syncBtn" onclick="syncNow()" style="width:auto;margin:0 0 0 auto;padding:9px 18px;font-size:14px">⟳ 立即同步</button></div>
 <div class="row"><span>AList</span><b id="alist">-</b></div>
@@ -416,6 +573,13 @@ async function refresh(){
     alistUrl.value=j.alist||''; alistUser.value=j.username||''; }
   alistState.textContent=j.has_token?'已保存登录令牌':'未登录（访客模式）';
   alistPass.placeholder=j.has_token?'已保存，留空不改密码':'AList 密码';
+  if(j.auto){ if(!window._autoFilled){ window._autoFilled=true;
+      autoEnabled=!!j.auto.enabled; autoMode=j.auto.mode||'interval';
+      autoHours.value=String(j.auto.interval_hours||6);
+      autoTime.value=j.auto.daily_time||'03:00'; renderAuto(); }
+    autoLast.textContent=j.auto.last_check||'-';
+    autoResult.textContent=j.auto.last_result||'-';
+    autoNext.textContent=j.auto.next_run||'-'; }
   tree.textContent=j.tree||'未同步'; last.textContent=j.last_sync||'-';
   result.textContent=j.last_result;
   btn.disabled=j.running; btn.textContent=j.running?'生成中…':'立即生成 STRM';
@@ -458,6 +622,29 @@ async function sync(){
       body:JSON.stringify({tree:treeSel.value})})).json();
     msg.textContent=j.message;
   }catch(e){ msg.textContent='请求失败：'+e; }
+  refresh();
+}
+let autoEnabled=false, autoMode='interval';
+function renderAuto(){
+  autoSw.className='sw'+(autoEnabled?' on':'');
+  autoState.textContent=autoEnabled?'已开启':'已关闭';
+  segInterval.className=autoMode==='interval'?'on':'';
+  segDaily.className=autoMode==='daily'?'on':'';
+  colInterval.className=autoMode==='interval'?'':'dim';
+  colDaily.className=autoMode==='daily'?'':'dim';
+}
+function toggleAuto(){ autoEnabled=!autoEnabled; renderAuto(); }
+function setMode(m){ autoMode=m; renderAuto(); }
+async function saveAuto(){
+  autoBtn.disabled=true; autoBtn.textContent='保存中…'; autoMsg.textContent='';
+  try{
+    const j=await (await fetch('/api/strm/auto',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({enabled:autoEnabled,mode:autoMode,
+        interval_hours:parseInt(autoHours.value),daily_time:autoTime.value})})).json();
+    autoMsg.textContent=j.message;
+  }catch(e){ autoMsg.textContent='请求失败：'+e; }
+  autoBtn.disabled=false; autoBtn.textContent='保存自动任务设置';
   refresh();
 }
 refresh(); loadTrees(); setInterval(refresh,5000);
