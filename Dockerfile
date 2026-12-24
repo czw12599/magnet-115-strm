@@ -1,5 +1,8 @@
-# 基础镜像走 DaoCloud 国内直连（镜像 Docker Hub），不依赖 Docker 守护进程的镜像源配置
-FROM docker.m.daocloud.io/library/python:3.12-slim
+# 基础镜像默认走 DaoCloud 国内直连（镜像 Docker Hub），不依赖 Docker 守护进程的镜像源配置；
+# GitHub Actions 构建时通过 build-arg 传官方源 BASE_IMAGE=python:3.12-slim
+# （2026-12-24 实测构建机连不上 daocloud，构建直接超时失败）
+ARG BASE_IMAGE=docker.m.daocloud.io/library/python:3.12-slim
+FROM ${BASE_IMAGE}
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
