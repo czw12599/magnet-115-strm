@@ -143,7 +143,7 @@ SHELL_CSS = """
   body[data-theme="orange"] .top-actions .theme-btn{color:#ea580c;border-color:#fde2c4}
   .shell{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start}
   .side-nav{position:sticky;top:0;padding:22px 14px;min-height:calc(100vh - 77px);
-    background:rgba(255,255,255,.55);border-right:1px solid #e2e8f0}
+    background:transparent;border-right:0}
   .big-nav{display:flex;align-items:center;gap:13px;padding:17px 16px;border-radius:17px;
     cursor:pointer;margin-bottom:8px;background:#fff;border:1.5px solid #e2e8f0;
     text-decoration:none;transition:.15s}
@@ -181,7 +181,7 @@ SHELL_CSS = """
   body[data-theme="dark"] .topbar .sub{color:#94a3b8}
   body[data-theme="dark"] .topbar .ver{background:#1e293b;color:#7dd3fc}
   body[data-theme="dark"] .top-btn{background:#111c30;color:#7dd3fc;border-color:#1e293b;box-shadow:none}
-  body[data-theme="dark"] .side-nav{background:rgba(17,28,48,.6);border-right-color:#1e293b}
+  body[data-theme="dark"] .side-nav{background:transparent}
   body[data-theme="dark"] .big-nav{background:#111c30;border-color:#1e293b}
   body[data-theme="dark"] .big-title{color:#e2e8f0}
   body[data-theme="dark"] .big-desc{color:#64748b}
@@ -199,7 +199,7 @@ SHELL_CSS = """
   body[data-theme="orange"] .topbar .sub{color:#a1805f}
   body[data-theme="orange"] .topbar .ver{background:#ffedd5;color:#c2410c}
   body[data-theme="orange"] .top-btn{color:#ea580c;border-color:#fde2c4;box-shadow:0 4px 14px rgba(249,115,22,.14)}
-  body[data-theme="orange"] .side-nav{background:rgba(255,250,243,.6);border-right-color:#fde2c4}
+  body[data-theme="orange"] .side-nav{background:transparent}
   body[data-theme="orange"] .big-nav{border-color:#fde2c4}
   body[data-theme="orange"] .big-title{color:#3f2a17}
   body[data-theme="orange"] .big-desc{color:#c2a37e}
@@ -246,7 +246,7 @@ def sidebar_html(active: str) -> str:
 <aside class="side-nav">
   <a class="big-nav strm{strm_on}" href="/strm">
     <div class="big-ic alt">🎬</div>
-    <div><div class="big-title">115-STRM</div><div class="big-desc">目录树生成 STRM · 自动同步</div></div>
+    <div><div class="big-title">115-STRM</div><div class="big-desc">目录树生成 STRM</div></div>
   </a>
   <a class="big-nav magnet{magnet_on}" href="/">
     <div class="big-ic">🧲</div>

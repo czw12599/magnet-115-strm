@@ -419,7 +419,7 @@ class AutoBody(BaseModel):
 @router.post("/api/strm/auto")
 def strm_auto(body: AutoBody) -> dict:
     mode = body.mode if body.mode in ("interval", "daily") else "interval"
-    hours = body.interval_hours if body.interval_hours in (1, 3, 6, 12, 24) else 6
+    hours = body.interval_hours if body.interval_hours in (1, 2, 3, 4, 5, 6) else 6
     daily = body.daily_time.strip()
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", daily):
         daily = "03:00"
@@ -508,6 +508,19 @@ input[type="time"]{width:100%;padding:12px 14px;font-size:15px;border:1.5px soli
 @media (max-width:560px){.wrap{padding:16px 10px 40px}.hero{padding:22px 18px 18px;border-radius:20px}
 h1{font-size:21px}.logo{width:48px;height:48px;flex-basis:48px;font-size:25px}.card{padding:16px 14px}}
 __THEME_CSS__
+.auto-row1{display:flex;gap:12px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.auto-row1 .seg{flex:1;min-width:280px;margin-top:0}
+.auto-row1 select,.auto-row1 input[type=time]{width:190px;margin-top:0}
+.auto-status{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:14px;padding:12px 15px;
+background:#f8fafc;border:1px solid #e8eef6;border-radius:13px;font-size:13.5px;color:#94a3b8}
+.auto-status b{color:#0f172a;font-weight:600}
+.auto-foot{display:flex;align-items:center;gap:14px;margin-top:14px}
+.auto-foot .hint{flex:1;margin-top:0}
+.auto-foot button{width:auto;margin-top:0;padding:12px 30px;white-space:nowrap}
+body[data-theme="dark"] .auto-status{background:#0b1120;border-color:#1e293b;color:#64748b}
+body[data-theme="dark"] .auto-status b{color:#e2e8f0}
+body[data-theme="orange"] .auto-status{background:#fffaf3;border-color:#fde2c4;color:#a1805f}
+body[data-theme="orange"] .auto-status b{color:#3f2a17}
 </style></head><body>
 __TOPBAR__
 __SIDEBAR__
@@ -527,22 +540,21 @@ __SIDEBAR__
 <div class="card">
 <div class="card-head"><div class="ic">⏰</div><h2>自动任务</h2>
 <div class="switch" onclick="toggleAuto()"><span id="autoState">已关闭</span><div class="sw" id="autoSw"></div></div></div>
-<label style="margin-top:0">同步方式</label>
+<div class="auto-row1">
 <div class="seg"><div id="segInterval" class="on" onclick="setMode('interval')">每隔几小时</div><div id="segDaily" onclick="setMode('daily')">每天固定时间</div></div>
-<div class="cols">
-<div id="colInterval"><label>同步间隔</label>
-<select id="autoHours"><option value="1">每 1 小时</option><option value="3">每 3 小时</option><option value="6">每 6 小时</option><option value="12">每 12 小时</option><option value="24">每 24 小时</option></select></div>
-<div id="colDaily" class="dim"><label>每天同步时间</label>
-<input type="time" id="autoTime" value="03:00"></div>
+<select id="autoHours"><option value="1">每 1 小时</option><option value="2">每 2 小时</option><option value="3">每 3 小时</option><option value="4">每 4 小时</option><option value="5">每 5 小时</option><option value="6">每 6 小时</option></select>
+<input type="time" id="autoTime" value="03:00" style="display:none">
 </div>
-<div style="margin-top:8px">
-<div class="row"><span>上次自动检查</span><b id="autoLast">-</b></div>
-<div class="row"><span>检查结果</span><b id="autoResult">-</b></div>
-<div class="row"><span>下次运行</span><b id="autoNext">-</b></div>
+<div class="auto-status">
+<span>上次检查 <b id="autoLast">-</b></span>
+<span>结果 <b id="autoResult">-</b></span>
+<span>下次运行 <b id="autoNext">-</b></span>
 </div>
-<button id="autoBtn" onclick="saveAuto()">保存自动任务设置</button>
+<div class="auto-foot">
+<div class="hint">到点自动找最新目录树，变了才同步生成 STRM，没变就跳过。设置存数据卷，更新镜像不丢。</div>
+<button id="autoBtn" onclick="saveAuto()">保存设置</button>
+</div>
 <div id="autoMsg"></div>
-<div class="hint">到点自动找最新目录树，先和上次同步的比对指纹，一样就跳过、不重复生成；不一样才同步生成 STRM。设置保存在数据卷，更新镜像不丢。</div>
 </div>
 <div class="card">
 <div class="card-head"><div class="ic">🎬</div><h2>115-STRM 自动生成</h2>
@@ -626,8 +638,8 @@ function renderAuto(){
   autoState.textContent=autoEnabled?'已开启':'已关闭';
   segInterval.className=autoMode==='interval'?'on':'';
   segDaily.className=autoMode==='daily'?'on':'';
-  colInterval.className=autoMode==='interval'?'':'dim';
-  colDaily.className=autoMode==='daily'?'':'dim';
+  autoHours.style.display=autoMode==='interval'?'':'none';
+  autoTime.style.display=autoMode==='daily'?'':'none';
 }
 function toggleAuto(){ autoEnabled=!autoEnabled; renderAuto(); }
 function setMode(m){ autoMode=m; renderAuto(); }
@@ -640,7 +652,7 @@ async function saveAuto(){
         interval_hours:parseInt(autoHours.value),daily_time:autoTime.value})})).json();
     autoMsg.textContent=j.message;
   }catch(e){ autoMsg.textContent='请求失败：'+e; }
-  autoBtn.disabled=false; autoBtn.textContent='保存自动任务设置';
+  autoBtn.disabled=false; autoBtn.textContent='保存设置';
   refresh();
 }
 refresh(); loadTrees(); setInterval(refresh,5000);
