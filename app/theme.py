@@ -226,6 +226,15 @@ SHELL_CSS = """
     box-shadow:0 6px 20px rgba(0,0,0,.45)}
   body[data-theme="orange"] .topbar{background:linear-gradient(120deg,#f97316,#f43f5e);
     box-shadow:0 6px 20px rgba(249,115,22,.3)}
+
+  .top-actions button{width:auto;margin-top:0;flex:0 0 auto}
+
+  .topbar h1{color:#fff}
+  .topbar .sub{color:rgba(255,255,255,.85)}
+  .topbar .ver{background:rgba(255,255,255,.22);color:#fff}
+  .topbar .logo{background:rgba(255,255,255,.2);box-shadow:none}
+  .top-actions .top-btn,.top-actions .theme-btn{background:rgba(255,255,255,.16);color:#fff;
+    border:1px solid rgba(255,255,255,.4);box-shadow:none}
 """
 
 
