@@ -509,17 +509,9 @@ input[type="time"]{width:100%;padding:12px 14px;font-size:15px;border:1.5px soli
 h1{font-size:21px}.logo{width:48px;height:48px;flex-basis:48px;font-size:25px}.card{padding:16px 14px}}
 __THEME_CSS__
 </style></head><body>
+__TOPBAR__
+__SIDEBAR__
 <div class="wrap">
-<div class="hero"><div class="hero-top">
-<div class="logo">🎬</div>
-<div><h1>magnet-115-strm<span class="ver">v__APP_VERSION__</span></h1>
-<div class="sub">磁力转存到迅雷网盘 · 115 目录树生成 STRM</div></div>
-__THEME_BUTTON__
-</div></div>
-<nav class="tabs">
-<a class="off" href="/">🧲 磁力转存</a>
-<a class="on" href="/strm">🎬 115-STRM</a>
-</nav>
 <div class="card">
 <div class="card-head"><div class="ic">🔗</div><h2>AList 设置</h2>
 <span class="desc" id="alistState">-</span></div>
@@ -566,6 +558,8 @@ __THEME_BUTTON__
 <div id="msg"></div>
 </div>
 <div class="footer">magnet-115-strm · <a href="https://github.com/czw12599/magnet-115-strm" target="_blank" rel="noopener">github.com/czw12599/magnet-115-strm</a></div>
+</div>
+</main>
 </div>
 <script>
 async function refresh(){
@@ -656,8 +650,10 @@ refresh(); loadTrees(); setInterval(refresh,5000);
 @router.get("/strm", response_class=HTMLResponse)
 def strm_page() -> str:
     from .main import APP_VERSION
-    from .theme import THEME_BUTTON, THEME_CSS, THEME_JS
+    from .theme import SHELL_CSS, THEME_CSS, THEME_JS, sidebar_html, topbar_html
     return (STRM_PAGE.replace("__APP_VERSION__", APP_VERSION)
-            .replace("__THEME_CSS__", THEME_CSS)
-            .replace("__THEME_BUTTON__", THEME_BUTTON)
-            .replace("__THEME_JS__", THEME_JS))
+            .replace("__THEME_CSS__", THEME_CSS + SHELL_CSS)
+            .replace("__TOPBAR__", topbar_html("🎬"))
+            .replace("__SIDEBAR__", sidebar_html("strm"))
+            .replace("__THEME_JS__", THEME_JS)
+            .replace("__APP_VERSION__", APP_VERSION))

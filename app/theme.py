@@ -120,3 +120,138 @@ THEME_JS = """
 })();
 </script>
 """
+
+SHELL_CSS = """
+  /* ---------- 顶部标题栏 + 左侧功能区 ---------- */
+  .topbar{display:flex;align-items:center;gap:14px;padding:15px 26px;
+    background:rgba(255,255,255,.78);backdrop-filter:blur(8px);border-bottom:1px solid #e2e8f0}
+  .topbar .logo{width:46px;height:46px;flex:0 0 46px;border-radius:13px;font-size:24px;
+    background:linear-gradient(135deg,#2563eb,#06b6d4);border:0;color:#fff;
+    box-shadow:0 8px 20px rgba(37,99,235,.35)}
+  .topbar h1{font-size:22px;color:#0f172a}
+  .topbar .ver{background:#dbeafe;color:#1d4ed8}
+  .topbar .sub{color:#64748b;font-size:12.5px;margin-top:2px}
+  .top-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .top-btn{padding:9px 18px;border-radius:999px;font-size:14px;font-weight:600;background:#fff;
+    color:#1d4ed8;border:1px solid #dbe4ee;box-shadow:0 4px 14px rgba(37,99,235,.14);
+    cursor:pointer;font-family:inherit;white-space:nowrap}
+  .top-btn:hover:not(:disabled){background:#eff6ff;box-shadow:0 4px 14px rgba(37,99,235,.2)}
+  #updateInfo{font-size:13px;color:#64748b}
+  .top-actions .theme-btn{margin-left:0;background:#fff;color:#1d4ed8;border:1px solid #dbe4ee;
+    box-shadow:0 4px 14px rgba(37,99,235,.14);backdrop-filter:none}
+  body[data-theme="dark"] .top-actions .theme-btn{background:#111c30;color:#7dd3fc;border-color:#1e293b;box-shadow:none}
+  body[data-theme="orange"] .top-actions .theme-btn{color:#ea580c;border-color:#fde2c4}
+  .shell{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start}
+  .side-nav{position:sticky;top:0;padding:22px 14px;min-height:calc(100vh - 77px);
+    background:rgba(255,255,255,.55);border-right:1px solid #e2e8f0}
+  .big-nav{display:flex;align-items:center;gap:13px;padding:17px 16px;border-radius:17px;
+    cursor:pointer;margin-bottom:8px;background:#fff;border:1.5px solid #e2e8f0;
+    text-decoration:none;transition:.15s}
+  .big-nav:hover{transform:translateY(-1px)}
+  .big-ic{width:50px;height:50px;flex:0 0 50px;border-radius:15px;background:#eff6ff;
+    display:flex;align-items:center;justify-content:center;font-size:26px}
+  .big-ic.alt{background:#fff3e4}
+  .big-title{font-size:19px;font-weight:800;color:#0f172a}
+  .big-desc{font-size:12.5px;color:#94a3b8;margin-top:3px}
+  .big-nav.magnet.on{background:linear-gradient(135deg,#2563eb,#0284c7);border-color:transparent;
+    box-shadow:0 12px 26px rgba(37,99,235,.35)}
+  .big-nav.strm.on{background:linear-gradient(135deg,#f97316,#f43f5e);border-color:transparent;
+    box-shadow:0 12px 26px rgba(249,115,22,.35)}
+  .big-nav.on .big-title{color:#fff}
+  .big-nav.on .big-desc{color:rgba(255,255,255,.85)}
+  .big-nav.on .big-ic{background:rgba(255,255,255,.22)}
+  .subnav{margin:4px 0 16px 24px;padding-left:14px;border-left:2px solid #dbeafe}
+  .sub-item{display:flex;align-items:center;gap:9px;padding:10px 13px;border-radius:11px;
+    font-size:14.5px;font-weight:600;color:#64748b;cursor:pointer;margin-bottom:4px;text-decoration:none}
+  .sub-item.on-xunlei{background:#eff6ff;color:#1d4ed8}
+  .sub-item.on-pan115{background:#fff3e4;color:#c2410c}
+  .content{padding:22px 24px 40px;min-width:0}
+  .content .wrap{max-width:1100px;margin:0 auto;padding:0}
+  @media (max-width:860px){
+    .shell{grid-template-columns:minmax(0,1fr)}
+    .side-nav{position:static;min-height:0;display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+    .big-nav{flex:1;min-width:200px;margin-bottom:0}
+    .subnav{display:flex;gap:8px;margin:0;width:100%;border-left:0;padding-left:0}
+    .sub-item{flex:1;justify-content:center;background:#fff;border:1px solid #e2e8f0}
+    .content{padding:16px 12px 36px}
+    .topbar{flex-wrap:wrap;padding:14px 16px}
+  }
+  body[data-theme="dark"] .topbar{background:rgba(11,17,32,.85);border-bottom-color:#1e293b}
+  body[data-theme="dark"] .topbar h1{color:#e2e8f0}
+  body[data-theme="dark"] .topbar .sub{color:#94a3b8}
+  body[data-theme="dark"] .topbar .ver{background:#1e293b;color:#7dd3fc}
+  body[data-theme="dark"] .top-btn{background:#111c30;color:#7dd3fc;border-color:#1e293b;box-shadow:none}
+  body[data-theme="dark"] .side-nav{background:rgba(17,28,48,.6);border-right-color:#1e293b}
+  body[data-theme="dark"] .big-nav{background:#111c30;border-color:#1e293b}
+  body[data-theme="dark"] .big-title{color:#e2e8f0}
+  body[data-theme="dark"] .big-desc{color:#64748b}
+  body[data-theme="dark"] .big-ic{background:#1e293b}
+  body[data-theme="dark"] .big-nav.on .big-title{color:#fff}
+  body[data-theme="dark"] .big-nav.on .big-desc{color:rgba(255,255,255,.85)}
+  body[data-theme="dark"] .subnav{border-left-color:#1e293b}
+  body[data-theme="dark"] .sub-item{color:#94a3b8}
+  body[data-theme="dark"] .sub-item.on-xunlei{background:#172a4a;color:#7dd3fc}
+  body[data-theme="dark"] .sub-item.on-pan115{background:#431407;color:#fdba74}
+  body[data-theme="orange"] .topbar{background:rgba(255,250,243,.85);border-bottom-color:#fde2c4}
+  body[data-theme="orange"] .topbar .logo{background:linear-gradient(135deg,#f97316,#f43f5e);
+    box-shadow:0 8px 20px rgba(249,115,22,.35)}
+  body[data-theme="orange"] .topbar h1{color:#3f2a17}
+  body[data-theme="orange"] .topbar .sub{color:#a1805f}
+  body[data-theme="orange"] .topbar .ver{background:#ffedd5;color:#c2410c}
+  body[data-theme="orange"] .top-btn{color:#ea580c;border-color:#fde2c4;box-shadow:0 4px 14px rgba(249,115,22,.14)}
+  body[data-theme="orange"] .side-nav{background:rgba(255,250,243,.6);border-right-color:#fde2c4}
+  body[data-theme="orange"] .big-nav{border-color:#fde2c4}
+  body[data-theme="orange"] .big-title{color:#3f2a17}
+  body[data-theme="orange"] .big-desc{color:#c2a37e}
+  body[data-theme="orange"] .big-nav.on .big-title{color:#fff}
+  body[data-theme="orange"] .big-nav.on .big-desc{color:rgba(255,255,255,.85)}
+  body[data-theme="orange"] .subnav{border-left-color:#fde2c4}
+  body[data-theme="orange"] .sub-item{color:#a1805f}
+  body[data-theme="orange"] .sub-item.on-xunlei{background:#fff3e4;color:#ea580c}
+  body[data-theme="orange"] .sub-item.on-pan115{background:#ffedd5;color:#c2410c}
+"""
+
+
+def topbar_html(logo: str, update: bool = False) -> str:
+    upd = ('<button class="top-btn" id="btnUpdate" type="button">⬆️ 检查更新</button>'
+           '<span id="updateInfo"></span>') if update else ""
+    return f"""
+<div class="topbar">
+  <div class="logo">{logo}</div>
+  <div><h1>magnet-115-strm<span class="ver">v__APP_VERSION__</span></h1>
+  <div class="sub">磁力转存到迅雷 / 115 网盘 · 115 目录树生成 STRM</div></div>
+  <div class="top-actions">{upd}{THEME_BUTTON}</div>
+</div>
+<div class="shell">
+"""
+
+
+def sidebar_html(active: str) -> str:
+    """active: 'magnet' 或 'strm'。磁力转存页的子项带 id 供切换网盘。"""
+    strm_on = " on" if active == "strm" else ""
+    magnet_on = " on" if active == "magnet" else ""
+    if active == "magnet":
+        sub = """
+  <div class="subnav">
+    <div class="sub-item on-xunlei" id="segXunlei">☁️ 迅雷网盘</div>
+    <div class="sub-item" id="segPan115">☁️ 115 网盘</div>
+  </div>"""
+    else:
+        sub = """
+  <div class="subnav">
+    <a class="sub-item" href="/">☁️ 迅雷网盘</a>
+    <a class="sub-item" href="/">☁️ 115 网盘</a>
+  </div>"""
+    return f"""
+<aside class="side-nav">
+  <a class="big-nav strm{strm_on}" href="/strm">
+    <div class="big-ic alt">🎬</div>
+    <div><div class="big-title">115-STRM</div><div class="big-desc">目录树生成 STRM · 自动同步</div></div>
+  </a>
+  <a class="big-nav magnet{magnet_on}" href="/">
+    <div class="big-ic">🧲</div>
+    <div><div class="big-title">磁力转存</div><div class="big-desc">搜索磁力 · 转存到网盘</div></div>
+  </a>{sub}
+</aside>
+<main class="content">
+"""
