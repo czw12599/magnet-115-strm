@@ -142,7 +142,7 @@ SHELL_CSS = """
   body[data-theme="dark"] .top-actions .theme-btn{background:#111c30;color:#7dd3fc;border-color:#1e293b;box-shadow:none}
   body[data-theme="orange"] .top-actions .theme-btn{color:#ea580c;border-color:#fde2c4}
   .shell{display:grid;grid-template-columns:280px minmax(0,1fr);align-items:start}
-  .side-nav{position:sticky;top:0;padding:22px 14px;min-height:calc(100vh - 77px);
+  .side-nav{position:sticky;top:0;padding:22px 14px;min-height:calc(100vh - 117px);
     background:transparent;border-right:0}
   .big-nav{display:flex;align-items:center;gap:13px;padding:17px 16px;border-radius:17px;
     cursor:pointer;margin-bottom:8px;background:#fff;border:1.5px solid #e2e8f0;
@@ -209,6 +209,23 @@ SHELL_CSS = """
   body[data-theme="orange"] .sub-item{color:#a1805f}
   body[data-theme="orange"] .sub-item.on-xunlei{background:#fff3e4;color:#ea580c}
   body[data-theme="orange"] .sub-item.on-pan115{background:#ffedd5;color:#c2410c}
+
+  /* 顶部标题栏色块，随主题变化 */
+  .topbar{padding:30px 26px;background:linear-gradient(120deg,#2563eb,#0284c7);
+    border-bottom:0;box-shadow:0 6px 20px rgba(37,99,235,.28)}
+  .topbar .logo{width:56px;height:56px;flex:0 0 56px;font-size:29px}
+  .topbar h1{font-size:25px}
+  body[data-theme] .topbar h1{color:#fff}
+  body[data-theme] .topbar .sub{color:rgba(255,255,255,.85)}
+  body[data-theme] .topbar .ver{background:rgba(255,255,255,.22);color:#fff}
+  body[data-theme] .topbar .logo{background:rgba(255,255,255,.2);box-shadow:none}
+  body[data-theme] .top-btn,body[data-theme] .top-actions .theme-btn{
+    background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.4);box-shadow:none}
+  body[data-theme] #updateInfo{color:rgba(255,255,255,.9)}
+  body[data-theme="dark"] .topbar{background:linear-gradient(120deg,#0f2044,#155e75);
+    box-shadow:0 6px 20px rgba(0,0,0,.45)}
+  body[data-theme="orange"] .topbar{background:linear-gradient(120deg,#f97316,#f43f5e);
+    box-shadow:0 6px 20px rgba(249,115,22,.3)}
 """
 
 
