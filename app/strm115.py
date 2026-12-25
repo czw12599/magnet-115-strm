@@ -655,6 +655,27 @@ async function saveAuto(){
   autoBtn.disabled=false; autoBtn.textContent='保存设置';
   refresh();
 }
+
+async function copyText(text){
+  try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
+  try{ const ta=document.createElement('textarea'); ta.value=text;
+    ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta);
+    ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok;
+  }catch(e){ return false; }
+}
+async function checkUpdate(){
+  const info=document.getElementById('updateInfo');
+  info.textContent='正在检查 …';
+  try{
+    const j=await (await fetch('/api/update-check')).json();
+    if(!j.ok){ info.textContent='检查失败：'+(j.message||''); return; }
+    if(!j.has_update){ info.textContent='已是最新版 v'+j.current; return; }
+    const copied=await copyText(j.update_command);
+    info.textContent='发现新版 v'+j.latest+'（当前 v'+j.current+'）'+
+      (copied?'，拉取命令已复制':'，命令：'+j.update_command);
+  }catch(e){ info.textContent='检查失败：'+e; }
+}
+document.getElementById('btnUpdate').onclick=checkUpdate;
 refresh(); loadTrees(); setInterval(refresh,5000);
 </script>__THEME_JS__</body></html>"""
 
@@ -665,7 +686,7 @@ def strm_page() -> str:
     from .theme import SHELL_CSS, THEME_CSS, THEME_JS, sidebar_html, topbar_html
     return (STRM_PAGE.replace("__APP_VERSION__", APP_VERSION)
             .replace("__THEME_CSS__", THEME_CSS + SHELL_CSS)
-            .replace("__TOPBAR__", topbar_html("🎬"))
+            .replace("__TOPBAR__", topbar_html("🎬", update=True))
             .replace("__SIDEBAR__", sidebar_html("strm"))
             .replace("__THEME_JS__", THEME_JS)
             .replace("__APP_VERSION__", APP_VERSION))
